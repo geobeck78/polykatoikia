@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="el">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Πολυκατοικία Καραμπίνα 13</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Commissioner:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* Concrete and teal, brass for attention. Sidebar app shell; tables styled like the printed κατάσταση. */
+:root{--display:"Commissioner","IBM Plex Sans",system-ui,sans-serif;--body:"IBM Plex Sans",system-ui,sans-serif;
+--bg:#f2f0ea;--bg2:#ebe8e0;--surface:#fff;--ink:#1d2530;--muted:#66707d;--line:#dcd8cc;--hover:#ece9e1;
+--accent:#0d5a6b;--accent-ink:#fff;--accent-soft:#dcebee;--brass:#b27a1c;--brass-d:#8e5f12;--brass-bg:#f7ecd5;
+--ok:#2b7a4b;--ok-bg:#dff0e4;--bad:#b23b2b;--bad-bg:#f6dfda;--warn:#9a6a10;--warn-bg:#f6ebcf;
+--side:#16313a;--side-ink:#e9f0f1;--side-line:#2a4852;--side-hover:#1f414c;--side-active:#27525f;
+--c1:#0d5a6b;--c2:#b27a1c;--c3:#5b7fa6;--c4:#7a8f3f;--c5:#a14d6e;--c6:#6a5a9c;--c7:#8a8f98;color-scheme:light}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#10151a;--bg2:#171e25;--surface:#1b232b;--ink:#e8ecef;--muted:#96a2ae;--line:#2c3742;--hover:#232d37;
+--accent:#4fb0c4;--accent-ink:#08232a;--accent-soft:#17343c;--brass:#d9a043;--brass-d:#b27a1c;--brass-bg:#352a15;
+--ok:#6cc58d;--ok-bg:#183323;--bad:#ef8b7b;--bad-bg:#3a1f1a;--warn:#e0b04f;--warn-bg:#35290f;
+--side:#0b1519;--side-ink:#dfe8ea;--side-line:#1d2f36;--side-hover:#14252c;--side-active:#1d3a45;
+--c1:#4fb0c4;--c2:#d9a043;--c3:#86a8d0;--c4:#a3b863;--c5:#d487a5;--c6:#9d8fd0;--c7:#9aa0a8;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#10151a;--bg2:#171e25;--surface:#1b232b;--ink:#e8ecef;--muted:#96a2ae;--line:#2c3742;--hover:#232d37;
+--accent:#4fb0c4;--accent-ink:#08232a;--accent-soft:#17343c;--brass:#d9a043;--brass-d:#b27a1c;--brass-bg:#352a15;
+--ok:#6cc58d;--ok-bg:#183323;--bad:#ef8b7b;--bad-bg:#3a1f1a;--warn:#e0b04f;--warn-bg:#35290f;
+--side:#0b1519;--side-ink:#dfe8ea;--side-line:#1d2f36;--side-hover:#14252c;--side-active:#1d3a45;
+--c1:#4fb0c4;--c2:#d9a043;--c3:#86a8d0;--c4:#a3b863;--c5:#d487a5;--c6:#9d8fd0;--c7:#9aa0a8;color-scheme:dark}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="root"><div class="splash"><div class="spin" aria-hidden="true"></div><div id="splashmsg">Φόρτωση πολυκατοικίας…</div></div></div>
+<div id="modal" role="dialog" aria-modal="true"></div>
+<div id="toasts" aria-live="polite"></div>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script src="firebase-config.js"></script>
+<script src="core.js"></script>
+<script src="views.js"></script>
+<script src="platform.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
