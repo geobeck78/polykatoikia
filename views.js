@@ -264,7 +264,8 @@ function viewAnn() {
 }
 
 /* ---------- HEATING ---------- */
-function heatPeriod() { return [...S.periods, ...(S.isAdmin ? S.drafts : [])].sort((a, b) => (b.date || '').localeCompare(a.date || '')).find(p => (p.items || []).some(i => i.cat === 'heat') || p.hours) || sortedPeriods()[0]; }
+function heatPeriods() { return [...S.periods, ...(S.isAdmin ? S.drafts : [])].filter(p => (p.items || []).some(i => i.cat === 'heat') || (p.hours && Object.keys(p.hours).length) || p.readings).sort((a, b) => (b.date || '').localeCompare(a.date || '')); }
+function heatPeriod() { const l = heatPeriods(); return l.find(p => p.id === S.sel.heatPeriod) || l[0] || sortedPeriods()[0]; }
 function viewHeat() {
   if (!S.building) return noBuilding();
   const cfg = S.heat || { slots: [], tank: {} }, tank = cfg.tank || {}, pct = tank.capacity ? Math.max(0, Math.min(100, 100 * (tank.level || 0) / tank.capacity)) : 0;
@@ -278,7 +279,7 @@ function viewHeat() {
   <div class="card"><h2>Ωράριο καυστήρα</h2>${slots}</div></div>
   <div class="grid g2" style="align-items:start"><div class="card"><div class="row sp"><h2>Δεξαμενή πετρελαίου</h2>${S.isAdmin ? btn('tank', 'Ενημέρωση στάθμης', { cls: 's' }) : ''}</div><div class="row" style="gap:18px;margin-top:10px;align-items:center"><div class="tank" role="img" aria-label="Στάθμη ${Math.round(pct)}%"><i style="height:${pct}%"></i></div><div class="kpi"><span class="v">${Math.round(tank.level || 0)} L</span><span class="s">από ${Math.round(tank.capacity || 0)} L (${Math.round(pct)}%)</span><span class="s">${tank.at ? 'Ενημερώθηκε ' + dmy(new Date(tank.at).toISOString()) : 'Δεν έχει καταχωρηθεί στάθμη'}</span></div></div></div>
   <div class="card"><div class="row sp"><h2>Αγορές πετρελαίου</h2>${S.isAdmin ? btn('fuel-new', 'Νέα αγορά', { cls: 's primary', i: 'plus' }) : ''}</div>${fuel.length ? fuel.slice(0, 8).map(f => `<div class="item"><div class="grow"><div class="ttl">${dmy(f.date)} · ${fmt(f.liters)} L</div><div class="xs muted">${fmt(f.ppl)} €/L${f.supplier ? ' · ' + esc(f.supplier) : ''}</div></div><b class="num">${eur(f.total)}</b>${S.isAdmin ? btn('del', '', { id: 'fuel/' + f.id, cls: 's ghost danger', i: 'trash', x: 'aria-label="Διαγραφή"' }) : ''}</div>`).join('') : empty('Καμία αγορά καταγεγραμμένη.')}</div></div>
-  <div><h2 style="margin-bottom:6px">Κατανομή θέρμανσης${p ? ' · ' + esc(p.label) : ''}</h2>${meter}<p class="xs muted">Κατανομή: ${(p && p.fixedPct != null ? p.fixedPct : cfg.fixedPct ?? 0)}% πάγιο ανά χιλιοστά θέρμανσης και το υπόλοιπο ανάλογα με τις ώρες επί τα χιλιοστά. Χωρίς ενδείξεις, όλο το ποσό μοιράζεται με τα χιλιοστά.</p></div></div>`;
+  <div>${heatPeriods().length > 1 ? `<div class="tabs" role="group" aria-label="Περίοδος θέρμανσης" style="margin-bottom:8px">${heatPeriods().map(x => `<button data-act="heat-sel" data-id="${esc(x.id)}" aria-pressed="${p && x.id === p.id}">${esc(x.label)}${x.draft || S.drafts.some(d => d.id === x.id) ? ' · πρόχειρο' : ''}</button>`).join('')}</div>` : ''}<h2 style="margin-bottom:6px">Κατανομή θέρμανσης${p ? ' · ' + esc(p.label) : ''}</h2>${meter}<p class="xs muted">Κατανομή: ${(p && p.fixedPct != null ? p.fixedPct : cfg.fixedPct ?? 0)}% πάγιο ανά χιλιοστά θέρμανσης και το υπόλοιπο ανάλογα με τις ώρες επί τα χιλιοστά. Χωρίς ενδείξεις, όλο το ποσό μοιράζεται με τα χιλιοστά.</p></div></div>`;
 }
 
 /* ---------- LEDGER ---------- */
