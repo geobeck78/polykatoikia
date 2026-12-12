@@ -85,7 +85,13 @@ function calc(p, apts) {
 }
 
 /* ---------- money state ---------- */
-const paidFor = (aptId, periodId) => r2(S.payments.filter(x => x.aptId === aptId && x.periodId === periodId).reduce((s, x) => s + (+x.amount || 0), 0));
+const allPeriods = () => [...S.periods, ...(S.drafts || [])];
+function advApplied(aptId, p) { // προκαταβολές που συμψηφίζονται σε περίοδο με εκκαθάριση θέρμανσης
+  if (!p || !p.settle) return 0;
+  const prev = allPeriods().filter(x => x.settle && x.id !== p.id && (x.date || '') < (p.date || '')).sort((a, b) => b.date.localeCompare(a.date))[0];
+  return r2(S.payments.filter(x => x.aptId === aptId && x.periodId === 'adv' && (x.date || '') <= (p.date || '9999') && (!prev || (x.date || '') > prev.date)).reduce((s, x) => s + (+x.amount || 0), 0));
+}
+const paidFor = (aptId, periodId) => r2(S.payments.filter(x => x.aptId === aptId && x.periodId === periodId).reduce((s, x) => s + (+x.amount || 0), 0) + advApplied(aptId, allPeriods().find(x => x.id === periodId)));
 const paidAll = aptId => r2(S.payments.filter(x => x.aptId === aptId).reduce((s, x) => s + (+x.amount || 0), 0));
 function aptBalance(a) { // positive = owes
   let due = +a.opening || 0;

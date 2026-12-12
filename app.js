@@ -164,6 +164,7 @@ function peHTML() {
   return dlgHead(E.isNew ? 'Νέα περίοδος κοινοχρήστων' : 'Επεξεργασία: ' + E.label) + `<div class="bd">
   <div class="f2"><div class="f"><label for="pe_label">Περίοδος</label><input id="pe_label" value="${esc(E.label)}" placeholder="π.χ. Νοέμβριος–Δεκέμβριος 2026"></div><div class="f"><label for="pe_date">Ημερομηνία κατάστασης</label><input id="pe_date" type="date" value="${esc(E.date)}"></div></div>
   <div class="f2"><div class="f"><label for="pe_dueDate">Είσπραξη έως</label><input id="pe_dueDate" type="date" value="${esc(E.dueDate || '')}"></div><div class="f"><label for="pe_fixedPct">Πάγιο θέρμανσης %</label><input id="pe_fixedPct" inputmode="decimal" value="${esc(E.fixedPct)}"><span class="h">Το υπόλοιπο μοιράζεται με βάση τις ώρες των ωρομετρητών.</span></div></div>
+  <label class="chk" style="margin:4px 0 10px"><input type="checkbox" id="pe_settle"${E.settle ? ' checked' : ''}> Εκκαθάριση θέρμανσης: συμψηφισμός των προκαταβολών με τη δαπάνη θέρμανσης αυτής της περιόδου</label>
   <h3 style="margin:6px 0">Δαπάνες</h3><div id="pe_items">${E.items.map((it, i) => `<div class="pe-row"><select data-pe="cat" data-i="${i}" aria-label="Κατηγορία">${catOpts().map(([k, t]) => `<option value="${k}"${k === it.cat ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select><input data-pe="desc" data-i="${i}" value="${esc(it.desc)}" placeholder="Περιγραφή (π.χ. ΔΕΗ)" aria-label="Περιγραφή"><input data-pe="amount" data-i="${i}" inputmode="decimal" value="${it.amount === '' ? '' : esc(it.amount)}" placeholder="0,00" aria-label="Ποσό"><button type="button" class="btn s ghost danger" data-act="pe-rm" data-id="${i}" aria-label="Αφαίρεση">${ic('x', 15)}</button></div><div class="pe-att xs muted" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:-2px 0 8px 4px"><span>${ic('link', 14)} Λογαριασμός:</span><input type="file" accept="image/*" data-pe-file data-i="${i}" aria-label="Φωτογραφία λογαριασμού" style="max-width:210px"><input data-pe="url" data-i="${i}" value="${esc(it.url || '')}" placeholder="ή σύνδεσμος https://… (PDF στο Drive)" aria-label="Σύνδεσμος λογαριασμού" style="flex:1;min-width:170px">${it.att ? `<b style="color:var(--ok)">✓ έχει φωτογραφία</b> <button type="button" class="btn s ghost danger" data-act="pe-attrm" data-id="${i}">Αφαίρεση</button>` : ''}</div>`).join('')}</div>
   <div class="row sp" style="margin-top:8px"><button type="button" class="btn s" data-act="pe-add">${ic('plus')}Νέα δαπάνη</button><b>Σύνολο: <span id="pe_tot" class="num">${fmt(tot)}</span> €</b></div>
   <p class="xs muted">Κοινόχρηστα, ανελκυστήρας, θέρμανση, ειδικές και δαπάνες ιδιοκτητών μοιράζονται με τα αντίστοιχα χιλιοστά. Τα ισόποσα μοιράζονται ίσα σε όλα τα διαμερίσματα.</p></div>
@@ -172,9 +173,10 @@ function peHTML() {
 function peRead() {
   $$('[data-pe]').forEach(el => { const i = +el.dataset.i, k = el.dataset.pe; if (PE.items[i]) PE.items[i][k] = k === 'amount' ? el.value : el.value; });
   ['label', 'date', 'dueDate', 'fixedPct'].forEach(k => { const el = $('#pe_' + k); if (el) PE[k] = el.value; });
+  const sc = $('#pe_settle'); if (sc) PE.settle = sc.checked;
 }
 function periodEdit(p, draft) {
-  PE = p ? { id: p.id, isNew: false, draft, label: p.label, date: p.date, dueDate: p.dueDate || '', fixedPct: p.fixedPct ?? 0, items: (p.items || []).map(i => ({ ...i })), hours: p.hours, readings: p.readings }
+  PE = p ? { id: p.id, isNew: false, draft, label: p.label, date: p.date, dueDate: p.dueDate || '', fixedPct: p.fixedPct ?? 0, settle: !!p.settle, items: (p.items || []).map(i => ({ ...i })), hours: p.hours, readings: p.readings }
     : { id: 'p_' + rid(), isNew: true, draft: true, label: '', date: todayISO(), dueDate: '', fixedPct: S.heat?.fixedPct ?? 0, items: [{ cat: 'common', desc: 'ΔΕΗ', amount: '' }, { cat: 'common', desc: 'Καθαρίστρια', amount: '' }] };
   openDlg(peHTML(), { wide: true, nofocus: true });
 }
@@ -183,7 +185,7 @@ async function peSave(mode) {
   if (!E.label.trim()) { toast('Γράψε την περίοδο.'); return; }
   const items = E.items.map(i => ({ cat: i.cat, desc: String(i.desc || '').trim() || catName(i.cat), amount: parseNum(i.amount), att: i.att || '', url: /^https:\/\//.test(String(i.url || '').trim()) ? String(i.url).trim() : '' })).filter(i => i.amount);
   if (!items.length) { toast('Πρόσθεσε τουλάχιστον μία δαπάνη.'); return; }
-  const doc = clean({ label: E.label.trim(), date: E.date || todayISO(), dueDate: E.dueDate || '', fixedPct: (String(E.fixedPct ?? '').trim() === '' || isNaN(parseNum(E.fixedPct))) ? 0 : Math.min(100, Math.max(0, parseNum(E.fixedPct))), items, hours: E.hours || {}, readings: E.readings || {}, ts: Date.now() });
+  const doc = clean({ label: E.label.trim(), date: E.date || todayISO(), dueDate: E.dueDate || '', fixedPct: (String(E.fixedPct ?? '').trim() === '' || isNaN(parseNum(E.fixedPct))) ? 0 : Math.min(100, Math.max(0, parseNum(E.fixedPct))), items, settle: !!E.settle, hours: E.hours || {}, readings: E.readings || {}, ts: Date.now() });
   const ok = await W(async () => { if (mode === 'draft') { await put('drafts/' + E.id, doc); } else { await put('periods/' + E.id, doc); if (S.drafts.some(d => d.id === E.id)) await rm('drafts/' + E.id); } }, mode === 'draft' ? 'Αποθηκεύτηκε ως πρόχειρο' : 'Η κατάσταση αναρτήθηκε');
   if (ok) { S.sel.period = E.id; closeModal(); }
 }
@@ -250,6 +252,12 @@ const ACT = {
     const v = await askForm({ title: `Πληρωμή · ${a.label} ${a.owner}`, intro: esc(p.label), fields: [{ n: 'amount', l: 'Ποσό (€)', t: 'num', v: left ? String(left).replace('.', ',') : '', req: true, half: true }, { n: 'date', l: 'Ημερομηνία', t: 'date', v: todayISO(), half: true }, { n: 'method', l: 'Τρόπος', t: 'select', o: [['Μετρητά', 'Μετρητά'], ['Κατάθεση', 'Τραπεζική κατάθεση'], ['Άλλο', 'Άλλο']] }, { n: 'note', l: 'Σημείωση', t: 'text' }], submit: 'Καταχώρηση' });
     if (!v || !(v.amount > 0)) return; const id = rid();
     await W(async () => { await put('payments/' + id, { aptId: aid, periodId: pid, amount: v.amount, date: v.date, method: v.method, note: v.note, ts: Date.now() }); await put('ledger/L_' + id, { date: v.date, type: 'in', cat: 'Είσπραξη κοινοχρήστων', desc: 'Είσπραξη κοινοχρήστων ' + p.label, amount: v.amount, payId: id, ts: Date.now() }); }, 'Η πληρωμή καταχωρήθηκε');
+  },
+  'adv-new': async () => {
+    const hs = S.apts.filter(x => +x.mills.heat > 0), opts = [['all', 'Όλα τα διαμερίσματα (ίδιο ποσό)'], ...S.apts.map(x => [x.id, x.label + ' · ' + x.owner])];
+    const v = await askForm({ title: 'Προκαταβολή θέρμανσης', intro: 'Η προκαταβολή μπαίνει στο ταμείο ως έσοδο και αφαιρείται αυτόματα από το υπόλοιπο του διαμερίσματος όταν αναρτάς την κατάσταση με τη θέρμανση.', fields: [{ n: 'apt', l: 'Διαμέρισμα', t: 'select', o: opts }, { n: 'amount', l: 'Ποσό ανά διαμέρισμα (€)', t: 'num', req: true, half: true }, { n: 'date', l: 'Ημερομηνία', t: 'date', v: todayISO(), half: true }, { n: 'method', l: 'Τρόπος', t: 'select', o: [['Μετρητά', 'Μετρητά'], ['Κατάθεση', 'Τραπεζική κατάθεση'], ['Άλλο', 'Άλλο']] }, { n: 'note', l: 'Σημείωση', t: 'text', ph: 'π.χ. για πετρέλαιο χειμώνα 2026-27' }], submit: 'Καταχώρηση' });
+    if (!v || !(v.amount > 0)) return; const list = v.apt === 'all' ? hs : S.apts.filter(x => x.id === v.apt);
+    await W(async () => { for (const x of list) { const id = rid(); await put('payments/' + id, { aptId: x.id, periodId: 'adv', amount: v.amount, date: v.date, method: v.method, note: v.note || 'Προκαταβολή θέρμανσης', ts: Date.now() }); await put('ledger/L_' + id, { date: v.date, type: 'in', cat: 'Προκαταβολή θέρμανσης', desc: 'Προκαταβολή θέρμανσης ' + x.label, amount: v.amount, payId: id, ts: Date.now() }); } }, 'Καταχωρήθηκαν ' + list.length + ' προκαταβολές');
   },
   'pay-del': async el => { if (!await confirmBox('Να διαγραφεί η πληρωμή και η αντίστοιχη κίνηση ταμείου;')) return; const id = el.dataset.id; await W(async () => { await rm('payments/' + id); await rm('ledger/L_' + id); }); },
   remind: async el => {
