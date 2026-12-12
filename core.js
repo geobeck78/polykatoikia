@@ -57,7 +57,7 @@ function calc(p, apts) {
   items.forEach(i => { if (i.cat in sums) sums[i.cat] += Number(i.amount) || 0; });
   const M = k => apts.map(a => +((a.mills || {})[k]) || 0);
   const hours = (p && p.hours) || {};
-  const fixedPct = (p && p.fixedPct != null) ? +p.fixedPct : 30;
+  const fixedPct = (p && p.fixedPct != null) ? +p.fixedPct : 0;
   const common = alloc(sums.common, M('common')), lift = alloc(sums.lift, M('lift'));
   const special = alloc(sums.special, M('special')), owner = alloc(sums.owner, M('owner'));
   const hw = apts.map((a, i) => (+hours[a.id] || 0) * M('heat')[i]);
@@ -167,14 +167,14 @@ const SEED = {
     ['g1', 'Γ1', 'ΑΓΓΕΛΗΣ ΙΩΑΝΝ.', 'Γ΄ όροφος', 90, 119, 96], ['g2', 'Γ2', 'ENGELKE', 'Γ΄ όροφος', 70, 96, 78], ['g3', 'Γ3', 'ΚΑΡΑΝΙΚΑΣ', 'Γ΄ όροφος', 90, 119, 96]
   ].map(([id, label, owner, floor, c, l, h], i) => ({ id, label, owner, tenant: '', floor, order: i + 1, opening: 0, uids: [], mills: { common: c, lift: l, heat: h, special: h, owner: h } })),
   period: {
-    id: 'p_2026_09', label: 'Σεπτέμβριος–Οκτώβριος 2026', date: '2026-10-27', dueDate: '', fixedPct: 30,
+    id: 'p_2026_09', label: 'Σεπτέμβριος–Οκτώβριος 2026', date: '2026-10-27', dueDate: '', fixedPct: 0,
     items: [
       { cat: 'common', desc: 'ΔΕΗ', amount: 118.63 }, { cat: 'common', desc: 'Καθαρίστρια', amount: 60 }, { cat: 'common', desc: 'Είδη καθαρισμού', amount: 3.27 },
       { cat: 'lift', desc: 'Συντήρηση', amount: 80 }, { cat: 'special', desc: 'Συντήρηση καυστήρα', amount: 100 },
       { cat: 'equal', desc: 'Έκδοση λογαριασμών', amount: 12 }, { cat: 'owner', desc: 'Πόρτα (τζάμι)', amount: 95 }
     ]
   },
-  heat: { start: '2026-11-01', end: '2027-04-15', fixedPct: 30, tank: { capacity: 3000, level: 0, at: 0 },
+  heat: { start: '2026-11-01', end: '2027-04-15', fixedPct: 0, tank: { capacity: 3000, level: 0, at: 0 },
     slots: [{ label: 'Πρωί', from: '06:30', to: '09:30', days: [0, 1, 2, 3, 4, 5, 6] }, { label: 'Απόγευμα', from: '17:00', to: '23:00', days: [0, 1, 2, 3, 4, 5, 6] }] },
   tasks: [
     { title: 'Ετήσια συντήρηση καυστήρα', every: 12, last: '', note: 'Πριν την έναρξη της θέρμανσης' },

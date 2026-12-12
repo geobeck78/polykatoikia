@@ -174,8 +174,8 @@ function peRead() {
   ['label', 'date', 'dueDate', 'fixedPct'].forEach(k => { const el = $('#pe_' + k); if (el) PE[k] = el.value; });
 }
 function periodEdit(p, draft) {
-  PE = p ? { id: p.id, isNew: false, draft, label: p.label, date: p.date, dueDate: p.dueDate || '', fixedPct: p.fixedPct ?? 30, items: (p.items || []).map(i => ({ ...i })), hours: p.hours, readings: p.readings }
-    : { id: 'p_' + rid(), isNew: true, draft: true, label: '', date: todayISO(), dueDate: '', fixedPct: S.heat?.fixedPct ?? 30, items: [{ cat: 'common', desc: 'ΔΕΗ', amount: '' }, { cat: 'common', desc: 'Καθαρίστρια', amount: '' }] };
+  PE = p ? { id: p.id, isNew: false, draft, label: p.label, date: p.date, dueDate: p.dueDate || '', fixedPct: p.fixedPct ?? 0, items: (p.items || []).map(i => ({ ...i })), hours: p.hours, readings: p.readings }
+    : { id: 'p_' + rid(), isNew: true, draft: true, label: '', date: todayISO(), dueDate: '', fixedPct: S.heat?.fixedPct ?? 0, items: [{ cat: 'common', desc: 'ΔΕΗ', amount: '' }, { cat: 'common', desc: 'Καθαρίστρια', amount: '' }] };
   openDlg(peHTML(), { wide: true, nofocus: true });
 }
 async function peSave(mode) {
@@ -183,7 +183,7 @@ async function peSave(mode) {
   if (!E.label.trim()) { toast('Γράψε την περίοδο.'); return; }
   const items = E.items.map(i => ({ cat: i.cat, desc: String(i.desc || '').trim() || catName(i.cat), amount: parseNum(i.amount), att: i.att || '', url: /^https:\/\//.test(String(i.url || '').trim()) ? String(i.url).trim() : '' })).filter(i => i.amount);
   if (!items.length) { toast('Πρόσθεσε τουλάχιστον μία δαπάνη.'); return; }
-  const doc = clean({ label: E.label.trim(), date: E.date || todayISO(), dueDate: E.dueDate || '', fixedPct: parseNum(E.fixedPct) || 30, items, hours: E.hours || {}, readings: E.readings || {}, ts: Date.now() });
+  const doc = clean({ label: E.label.trim(), date: E.date || todayISO(), dueDate: E.dueDate || '', fixedPct: (String(E.fixedPct ?? '').trim() === '' || isNaN(parseNum(E.fixedPct))) ? 0 : Math.min(100, Math.max(0, parseNum(E.fixedPct))), items, hours: E.hours || {}, readings: E.readings || {}, ts: Date.now() });
   const ok = await W(async () => { if (mode === 'draft') { await put('drafts/' + E.id, doc); } else { await put('periods/' + E.id, doc); if (S.drafts.some(d => d.id === E.id)) await rm('drafts/' + E.id); } }, mode === 'draft' ? 'Αποθηκεύτηκε ως πρόχειρο' : 'Η κατάσταση αναρτήθηκε');
   if (ok) { S.sel.period = E.id; closeModal(); }
 }
@@ -309,11 +309,11 @@ const ACT = {
   /* heating */
   'heat-cfg': async () => {
     const c = S.heat || { slots: [] }, s = c.slots || [], D = [[JSON.stringify([0, 1, 2, 3, 4, 5, 6]), 'Κάθε μέρα'], [JSON.stringify([1, 2, 3, 4, 5]), 'Δευτέρα–Παρασκευή'], [JSON.stringify([6, 0]), 'Σαββατοκύριακο']];
-    const f = [{ n: 'start', l: 'Έναρξη περιόδου', t: 'date', v: c.start, half: true }, { n: 'end', l: 'Λήξη περιόδου', t: 'date', v: c.end, half: true }, { n: 'fixedPct', l: 'Πάγιο θέρμανσης % (προεπιλογή)', t: 'num', v: String(c.fixedPct ?? 30), half: true }, { n: 'capacity', l: 'Χωρητικότητα δεξαμενής (L)', t: 'num', v: String((c.tank || {}).capacity || ''), half: true }];
+    const f = [{ n: 'start', l: 'Έναρξη περιόδου', t: 'date', v: c.start, half: true }, { n: 'end', l: 'Λήξη περιόδου', t: 'date', v: c.end, half: true }, { n: 'fixedPct', l: 'Πάγιο θέρμανσης % (προεπιλογή)', t: 'num', v: String(c.fixedPct ?? 0), half: true }, { n: 'capacity', l: 'Χωρητικότητα δεξαμενής (L)', t: 'num', v: String((c.tank || {}).capacity || ''), half: true }];
     for (let i = 0; i < 3; i++) { const x = s[i] || {}; f.push({ n: `l${i}`, l: `Ωράριο ${i + 1} · όνομα`, v: x.label || '', half: true }, { n: `d${i}`, l: 'Ημέρες', t: 'select', o: D, v: JSON.stringify(x.days || [0, 1, 2, 3, 4, 5, 6]), half: true }, { n: `f${i}`, l: 'Από', t: 'time', v: x.from || '', half: true }, { n: `t${i}`, l: 'Έως', t: 'time', v: x.to || '', half: true }); }
     const v = await askForm({ title: 'Ωράριο και περίοδος θέρμανσης', fields: f, wide: true, intro: 'Άφησε κενό το «Από/Έως» για ωράριο που δεν χρειάζεσαι. Ωράριο που περνά τα μεσάνυχτα (π.χ. 22:00–02:00) υποστηρίζεται.' });
     if (!v) return; const slots = []; for (let i = 0; i < 3; i++) if (v['f' + i] && v['t' + i]) slots.push({ label: v['l' + i] || 'Ωράριο ' + (i + 1), from: v['f' + i], to: v['t' + i], days: JSON.parse(v['d' + i]) });
-    await W(() => upsert('heating/config', { start: v.start, end: v.end, fixedPct: v.fixedPct || 30, slots, tank: { ...(c.tank || {}), capacity: v.capacity } }), 'Αποθηκεύτηκε');
+    await W(() => upsert('heating/config', { start: v.start, end: v.end, fixedPct: Math.min(100, Math.max(0, +v.fixedPct || 0)), slots, tank: { ...(c.tank || {}), capacity: v.capacity } }), 'Αποθηκεύτηκε');
   },
   tank: async () => { const t = (S.heat || {}).tank || {}; const v = await askForm({ title: 'Στάθμη δεξαμενής', fields: [{ n: 'level', l: 'Τρέχουσα ποσότητα (L)', t: 'num', v: String(t.level || ''), req: true, half: true }, { n: 'capacity', l: 'Χωρητικότητα (L)', t: 'num', v: String(t.capacity || 3000), half: true }] }); if (v) await W(() => upsert('heating/config', { tank: { level: v.level, capacity: v.capacity, at: Date.now() } }), 'Ενημερώθηκε'); },
   'fuel-new': async () => { const v = await askForm({ title: 'Αγορά πετρελαίου', fields: [{ n: 'date', l: 'Ημερομηνία', t: 'date', v: todayISO(), half: true }, { n: 'liters', l: 'Λίτρα', t: 'num', req: true, half: true }, { n: 'ppl', l: 'Τιμή ανά λίτρο (€)', t: 'num', half: true }, { n: 'total', l: 'Σύνολο (€)', t: 'num', half: true, h: 'Αν το αφήσεις κενό, υπολογίζεται από λίτρα × τιμή.' }, { n: 'supplier', l: 'Προμηθευτής' }, { n: 'ledger', l: 'Καταχώρηση και ως έξοδο στο ταμείο', t: 'check', v: true }] }); if (!v || !v.liters) return; const total = v.total || r2(v.liters * v.ppl), id = rid(); await W(async () => { await put('fuel/' + id, { date: v.date, liters: v.liters, ppl: v.ppl || (total / v.liters), total, supplier: v.supplier, ts: Date.now() }); if (v.ledger) await put('ledger/F_' + id, { date: v.date, type: 'out', cat: 'Πετρέλαιο', desc: `Πετρέλαιο ${fmt(v.liters)} L${v.supplier ? ' · ' + v.supplier : ''}`, amount: total, ts: Date.now() }); }, 'Καταχωρήθηκε'); },
