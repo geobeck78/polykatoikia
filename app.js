@@ -164,7 +164,7 @@ function peHTML() {
   return dlgHead(E.isNew ? 'Νέα περίοδος κοινοχρήστων' : 'Επεξεργασία: ' + E.label) + `<div class="bd">
   <div class="f2"><div class="f"><label for="pe_label">Περίοδος</label><input id="pe_label" value="${esc(E.label)}" placeholder="π.χ. Νοέμβριος–Δεκέμβριος 2026"></div><div class="f"><label for="pe_date">Ημερομηνία κατάστασης</label><input id="pe_date" type="date" value="${esc(E.date)}"></div></div>
   <div class="f2"><div class="f"><label for="pe_dueDate">Είσπραξη έως</label><input id="pe_dueDate" type="date" value="${esc(E.dueDate || '')}"></div><div class="f"><label for="pe_fixedPct">Πάγιο θέρμανσης %</label><input id="pe_fixedPct" inputmode="decimal" value="${esc(E.fixedPct)}"><span class="h">Το υπόλοιπο μοιράζεται με βάση τις ώρες των ωρομετρητών.</span></div></div>
-  <h3 style="margin:6px 0">Δαπάνες</h3><div id="pe_items">${E.items.map((it, i) => `<div class="pe-row"><select data-pe="cat" data-i="${i}" aria-label="Κατηγορία">${catOpts().map(([k, t]) => `<option value="${k}"${k === it.cat ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select><input data-pe="desc" data-i="${i}" value="${esc(it.desc)}" placeholder="Περιγραφή (π.χ. ΔΕΗ)" aria-label="Περιγραφή"><input data-pe="amount" data-i="${i}" inputmode="decimal" value="${it.amount === '' ? '' : esc(it.amount)}" placeholder="0,00" aria-label="Ποσό"><button type="button" class="btn s ghost danger" data-act="pe-rm" data-id="${i}" aria-label="Αφαίρεση">${ic('x', 15)}</button></div>`).join('')}</div>
+  <h3 style="margin:6px 0">Δαπάνες</h3><div id="pe_items">${E.items.map((it, i) => `<div class="pe-row"><select data-pe="cat" data-i="${i}" aria-label="Κατηγορία">${catOpts().map(([k, t]) => `<option value="${k}"${k === it.cat ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select><input data-pe="desc" data-i="${i}" value="${esc(it.desc)}" placeholder="Περιγραφή (π.χ. ΔΕΗ)" aria-label="Περιγραφή"><input data-pe="amount" data-i="${i}" inputmode="decimal" value="${it.amount === '' ? '' : esc(it.amount)}" placeholder="0,00" aria-label="Ποσό"><button type="button" class="btn s ghost danger" data-act="pe-rm" data-id="${i}" aria-label="Αφαίρεση">${ic('x', 15)}</button></div><div class="pe-att xs muted" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:-2px 0 8px 4px"><span>${ic('link', 14)} Λογαριασμός:</span><input type="file" accept="image/*" data-pe-file data-i="${i}" aria-label="Φωτογραφία λογαριασμού" style="max-width:210px"><input data-pe="url" data-i="${i}" value="${esc(it.url || '')}" placeholder="ή σύνδεσμος https://… (PDF στο Drive)" aria-label="Σύνδεσμος λογαριασμού" style="flex:1;min-width:170px">${it.att ? `<b style="color:var(--ok)">✓ έχει φωτογραφία</b> <button type="button" class="btn s ghost danger" data-act="pe-attrm" data-id="${i}">Αφαίρεση</button>` : ''}</div>`).join('')}</div>
   <div class="row sp" style="margin-top:8px"><button type="button" class="btn s" data-act="pe-add">${ic('plus')}Νέα δαπάνη</button><b>Σύνολο: <span id="pe_tot" class="num">${fmt(tot)}</span> €</b></div>
   <p class="xs muted">Κοινόχρηστα, ανελκυστήρας, θέρμανση, ειδικές και δαπάνες ιδιοκτητών μοιράζονται με τα αντίστοιχα χιλιοστά. Τα ισόποσα μοιράζονται ίσα σε όλα τα διαμερίσματα.</p></div>
   <footer>${E.isNew || E.draft ? `<button type="button" class="btn" data-act="pe-save" data-id="draft">Αποθήκευση ως πρόχειρο</button><button type="button" class="btn primary" data-act="pe-save" data-id="post">Αποθήκευση και ανάρτηση</button>` : `<button type="button" class="btn primary" data-act="pe-save" data-id="post">Αποθήκευση</button>`}</footer>`;
@@ -181,7 +181,7 @@ function periodEdit(p, draft) {
 async function peSave(mode) {
   peRead(); const E = PE;
   if (!E.label.trim()) { toast('Γράψε την περίοδο.'); return; }
-  const items = E.items.map(i => ({ cat: i.cat, desc: String(i.desc || '').trim() || catName(i.cat), amount: parseNum(i.amount) })).filter(i => i.amount);
+  const items = E.items.map(i => ({ cat: i.cat, desc: String(i.desc || '').trim() || catName(i.cat), amount: parseNum(i.amount), att: i.att || '', url: /^https:\/\//.test(String(i.url || '').trim()) ? String(i.url).trim() : '' })).filter(i => i.amount);
   if (!items.length) { toast('Πρόσθεσε τουλάχιστον μία δαπάνη.'); return; }
   const doc = clean({ label: E.label.trim(), date: E.date || todayISO(), dueDate: E.dueDate || '', fixedPct: parseNum(E.fixedPct) || 30, items, hours: E.hours || {}, readings: E.readings || {}, ts: Date.now() });
   const ok = await W(async () => { if (mode === 'draft') { await put('drafts/' + E.id, doc); } else { await put('periods/' + E.id, doc); if (S.drafts.some(d => d.id === E.id)) await rm('drafts/' + E.id); } }, mode === 'draft' ? 'Αποθηκεύτηκε ως πρόχειρο' : 'Η κατάσταση αναρτήθηκε');
@@ -238,6 +238,8 @@ const ACT = {
   'pe-add': () => { peRead(); PE.items.push({ cat: 'common', desc: '', amount: '' }); $('.dlg').innerHTML = peHTML(); },
   'pe-rm': el => { peRead(); PE.items.splice(+el.dataset.id, 1); $('.dlg').innerHTML = peHTML(); },
   'pe-save': el => peSave(el.dataset.id),
+  'pe-attrm': el => { peRead(); PE.items[+el.dataset.id].att = ''; $('.dlg').innerHTML = peHTML(); },
+  'att-view': async el => { openDlg(dlgHead('Λογαριασμός') + '<div class="bd"><p class="muted">Φόρτωση…</p></div>', { nofocus: true }); try { const s = await dref('attachments/' + el.dataset.id).get(), d = s.exists ? s.data() : null; $('.dlg .bd').innerHTML = d && /^data:image\//.test(d.data || '') ? `<img src="${esc(d.data)}" alt="Λογαριασμός" style="max-width:100%;border-radius:10px;border:1px solid var(--line)">` : '<p>Δεν βρέθηκε το συνημμένο.</p>'; } catch (e) { $('.dlg .bd').innerHTML = '<p>Δεν ήταν δυνατή η φόρτωση.</p>'; } },
   'period-post': async el => { const p = S.drafts.find(d => d.id === el.dataset.id); if (!p) return; const { id, ...d } = p; await W(async () => { await put('periods/' + id, d); await rm('drafts/' + id); }, 'Η κατάσταση αναρτήθηκε στους ενοίκους'); },
   'period-unpost': async el => { const p = S.periods.find(d => d.id === el.dataset.id); if (!p) return; if (!await confirmBox('Η κατάσταση θα γίνει πρόχειρο και δεν θα την βλέπουν οι ένοικοι.', 'Απόσυρση')) return; const { id, ...d } = p; await W(async () => { await put('drafts/' + id, d); await rm('periods/' + id); }, 'Αποσύρθηκε'); },
   'period-del': async el => { const id = el.dataset.id; if (!await confirmBox('Θα διαγραφεί η περίοδος μαζί με τις πληρωμές της. Συνέχεια;')) return; await W(async () => { for (const x of S.payments.filter(p => p.periodId === id)) { await rm('payments/' + x.id); await rm('ledger/L_' + x.id); } await rm('periods/' + id); await rm('drafts/' + id); S.sel.period = null; }, 'Διαγράφηκε'); },
@@ -318,9 +320,9 @@ const ACT = {
   'heat-read': async () => {
     const p = heatPeriod(); if (!p) { toast('Δημιούργησε πρώτα μια περίοδο.'); return; }
     const prevP = [...S.periods, ...S.drafts].filter(x => x.id !== p.id && (x.date || '') < (p.date || '')).sort((a, b) => b.date.localeCompare(a.date))[0], f = [];
-    S.apts.filter(a => +a.mills.heat > 0).forEach(a => { const cur = (p.readings || {})[a.id] || {}, pr = prevP && prevP.readings && prevP.readings[a.id]; f.push({ n: 'p_' + a.id, l: `${a.label} ${a.owner} · προηγούμενη`, t: 'num', v: String(cur.p ?? pr?.c ?? 0), half: true }, { n: 'c_' + a.id, l: 'Τρέχουσα ένδειξη', t: 'num', v: String(cur.c ?? ''), half: true }); });
+    S.apts.filter(a => +a.mills.heat > 0).forEach(a => { const cur = (p.readings || {})[a.id] || {}, pr = prevP && prevP.readings && prevP.readings[a.id]; f.push({ n: 'p_' + a.id, l: `${a.label} ${a.owner} · προηγούμενη`, t: 'num', v: String(cur.p ?? pr?.c ?? 0), half: true }, { n: 'c_' + a.id, l: 'Τρέχουσα ένδειξη', t: 'num', v: String(cur.c ?? ''), half: true }, { n: 'm_' + a.id, l: 'Φωτογραφία ωρομετρητή' + (cur.att ? ' · υπάρχει ήδη (νέα την αντικαθιστά)' : ''), t: 'file', accept: 'image/*' }); });
     const v = await askForm({ title: 'Ενδείξεις ωρομετρητών · ' + p.label, fields: f, wide: true, intro: 'Οι ώρες κάθε διαμερίσματος είναι η διαφορά τρέχουσας μείον προηγούμενης ένδειξης.' }); if (!v) return;
-    const readings = {}, hours = {}; S.apts.forEach(a => { if (!(+a.mills.heat > 0)) return; const pr = v['p_' + a.id], c = v['c_' + a.id]; readings[a.id] = { p: pr, c }; hours[a.id] = Math.max(0, r2(c - pr)); });
+    const readings = {}, hours = {}; for (const a of S.apts) { if (!(+a.mills.heat > 0)) continue; const pr = v['p_' + a.id], c = v['c_' + a.id]; let att = ((p.readings || {})[a.id] || {}).att || ''; if (v['m_' + a.id]) { try { att = await saveAttachment(v['m_' + a.id]); } catch (e) { toast('Δεν ανέβηκε η φωτογραφία του ' + a.label); } } readings[a.id] = { p: pr, c, att }; hours[a.id] = Math.max(0, r2(c - pr)); }
     const draft = S.drafts.some(x => x.id === p.id); await W(() => put((draft ? 'drafts/' : 'periods/') + p.id, { ...p, readings, hours, id: undefined }), 'Οι ενδείξεις αποθηκεύτηκαν');
   },
 
@@ -385,3 +387,11 @@ setInterval(() => { if (!$('#modal').classList.contains('open')) $$('[data-heat]
 
 /* ---------- boot ---------- */
 PF.boot();
+
+/* attachments: upload on pick */
+async function saveAttachment(file) { const r = await PF.assets.upload(file), id = rid(); await put('attachments/' + id, { data: r.id, ts: Date.now() }); return id; }
+document.addEventListener('change', async e => {
+  const el = e.target; if (!el.matches || !el.matches('[data-pe-file]') || !el.files[0]) return;
+  const i = +el.dataset.i; toast('Ανέβασμα φωτογραφίας…');
+  try { const id = await saveAttachment(el.files[0]); peRead(); if (PE && PE.items[i]) PE.items[i].att = id; $('.dlg').innerHTML = peHTML(); toast('Η φωτογραφία προστέθηκε'); } catch (err) { toast('Δεν ανέβηκε η φωτογραφία.'); }
+});
