@@ -94,6 +94,8 @@ function advApplied(aptId, p) { // προκαταβολές της ίδιας χ
   const ss = periodSeason(p);
   return r2(S.payments.filter(x => x.aptId === aptId && x.periodId === 'adv' && advSeason(x) === ss).reduce((s, x) => s + (+x.amount || 0), 0));
 }
+const advTotalFor = p => r2(S.apts.reduce((s, x) => s + advApplied(x.id, p), 0));
+const collectedFor = p => r2(S.payments.filter(x => x.periodId === p.id).reduce((s, x) => s + (+x.amount || 0), 0) + advTotalFor(p));
 const finalAmt = (r, p) => r2(r.due - advApplied(r.apt.id, p)); // θετικό: πληρωμή, αρνητικό: επιστροφή
 const finTxt = d => d < -0.004 ? 'Επιστροφή ' + fmt(-d) : fmt(d);
 const paidFor = (aptId, periodId) => r2(S.payments.filter(x => x.aptId === aptId && x.periodId === periodId).reduce((s, x) => s + (+x.amount || 0), 0) + advApplied(aptId, allPeriods().find(x => x.id === periodId)));

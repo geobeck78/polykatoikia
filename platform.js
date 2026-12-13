@@ -2,8 +2,9 @@
 /* Σύνδεση με Firebase (Authentication + Firestore). Όλο το υπόλοιπο app δουλεύει πάνω στο S.db. */
 const PF = {
   auth: null, sec: null, lastPub: null,
-  wrapDoc(r) { return { id: r.id, path: r.path, get: () => r.get(), set: d => r.set(clean(d)), update: d => r.set(clean(d), { merge: true }), delete: () => r.delete(), onSnapshot: (n, e) => r.onSnapshot(n, e) }; },
+  wrapDoc(r) { return { id: r.id, path: r.path, get: () => r.get(), set: d => { PF.guard(); return r.set(clean(d)); }, update: d => { PF.guard(); return r.set(clean(d), { merge: true }); }, delete: () => { PF.guard(); return r.delete(); }, onSnapshot: (n, e) => r.onSnapshot(n, e) }; },
   wrapCol(c) { const w = { doc: id => PF.wrapDoc(id ? c.doc(id) : c.doc()), orderBy: (...a) => PF.wrapCol(c.orderBy(...a)), where: (...a) => PF.wrapCol(c.where(...a)), limit: n => PF.wrapCol(c.limit(n)), onSnapshot: (n, e) => c.onSnapshot(n, e), get: () => c.get() }; return w; },
+  guard() { if (S.preview) { const e = new Error('Προεπισκόπηση ενοίκου: δεν γίνονται αλλαγές. Πάτα «Επιστροφή στη διαχείριση».'); e.preview = true; throw e; } },
   email(id) { return 'apt-' + id + '@' + window.EMAIL_DOMAIN; },
   msg(t) { return `<div class="splash"><h1>Πολυκατοικία</h1><p class="muted" style="max-width:520px">${t}</p></div>`; },
   async boot() {

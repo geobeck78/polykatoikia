@@ -10,7 +10,7 @@ const setStore = (k, v) => { try { localStorage.setItem(k, v); } catch (e) { } }
 function toast(m) { const t = document.createElement('div'); t.className = 'toast'; t.textContent = m; $('#toasts').appendChild(t); setTimeout(() => t.remove(), 3800); }
 async function W(fn, ok) {
   try { await fn(); if (ok) toast(ok); return true; }
-  catch (e) { console.error(e); toast(e && e.code === 'invalid_argument' ? 'Δεν επιτρέπεται αυτή η ενέργεια ή τα δεδομένα δεν είναι έγκυρα.' : e && e.code === 'quota_exceeded' ? 'Γέμισε ο χώρος αποθήκευσης.' : 'Η ενέργεια απέτυχε. Δοκίμασε ξανά.'); return false; }
+  catch (e) { console.error(e); toast(e && e.preview ? e.message : e && e.code === 'invalid_argument' ? 'Δεν επιτρέπεται αυτή η ενέργεια ή τα δεδομένα δεν είναι έγκυρα.' : e && e.code === 'quota_exceeded' ? 'Γέμισε ο χώρος αποθήκευσης.' : 'Η ενέργεια απέτυχε. Δοκίμασε ξανά.'); return false; }
 }
 
 /* ---------- modal ---------- */
@@ -74,7 +74,7 @@ function renderNav() {
   const main5 = ['home', 'bills', 'chat', 'faults'];
   $('#bottom').innerHTML = main5.map(id => { const n = NAV.find(x => x.id === id); const c = u[id]; return `<button data-act="nav" data-id="${id}" ${S.view === id ? 'aria-current="page"' : ''}>${ic(n.i)}<span>${esc(n.short || n.t)}</span>${c ? `<span class="dot">${c}</span>` : ''}</button>`; }).join('') + `<button data-act="more" ${!main5.includes(S.view) ? 'aria-current="page"' : ''}>${ic('more')}<span>Περισσότερα</span></button>`;
   const nt = notifs(), nn = nt.filter(x => x.fresh).length;
-  $('#strip').innerHTML = `<span class="brandm">${esc((S.building || {}).name || 'Πολυκατοικία')}</span><span class="me-chip">${S.isAdmin ? 'Διαχειριστής' : mineApts().length ? 'Ένοικος ' + esc(mineApts()[0].label) : ''}</span><button class="btn bell" data-act="bell" aria-label="Ειδοποιήσεις">${ic('bell')}${nn ? `<span class="dot">${nn}</span>` : ''}</button>${S.isAdmin ? '' : '<button class="btn" data-act="chgpw">Κωδικός</button>'}<button class="btn" data-act="logout">Έξοδος</button>`;
+  $('#strip').innerHTML = `<span class="brandm">${esc((S.building || {}).name || 'Πολυκατοικία')}</span><span class="me-chip">${S.preview ? 'Προβολή ως ' + esc(mineApts()[0] ? mineApts()[0].label : '') + ' (μόνο προβολή)' : S.isAdmin ? 'Διαχειριστής' : mineApts().length ? 'Ένοικος ' + esc(mineApts()[0].label) : ''}</span><button class="btn bell" data-act="bell" aria-label="Ειδοποιήσεις">${ic('bell')}${nn ? `<span class="dot">${nn}</span>` : ''}</button>${S.preview ? '<button class="btn primary" data-act="viewas-off">Επιστροφή στη διαχείριση</button>' : S.isAdmin ? '<button class="btn" data-act="viewas-pick">Προβολή ως ένοικος</button>' : '<button class="btn" data-act="chgpw">Κωδικός</button>'}${S.preview ? '' : '<button class="btn" data-act="logout">Έξοδος</button>'}`;
 }
 function notifs() {
   const out = [], seen = +store('seen_n') || 0, cur = sortedPeriods()[0];
@@ -183,7 +183,7 @@ function periodEdit(p, draft) {
 async function peSave(mode) {
   peRead(); const E = PE;
   if (!E.label.trim()) { toast('Γράψε την περίοδο.'); return; }
-  const items = E.items.map(i => ({ cat: i.cat, desc: String(i.desc || '').trim() || catName(i.cat), amount: parseNum(i.amount), att: i.att || '', url: /^https:\/\//.test(String(i.url || '').trim()) ? String(i.url).trim() : '' })).filter(i => i.amount);
+  const items = E.items.map(i => ({ cat: i.cat, desc: String(i.desc || '').trim() || catName(i.cat), amount: parseNum(i.amount), paid: !!i.paid, paidDate: i.paidDate || '', att: i.att || '', url: /^https:\/\//.test(String(i.url || '').trim()) ? String(i.url).trim() : '' })).filter(i => i.amount);
   if (!items.length) { toast('Πρόσθεσε τουλάχιστον μία δαπάνη.'); return; }
   const doc = clean({ label: E.label.trim(), date: E.date || todayISO(), dueDate: E.dueDate || '', fixedPct: (String(E.fixedPct ?? '').trim() === '' || isNaN(parseNum(E.fixedPct))) ? 0 : Math.min(100, Math.max(0, parseNum(E.fixedPct))), items, settle: !!E.settle, season: E.settle ? (E.season || seasonOf(E.date)) : '', hours: E.hours || {}, readings: E.readings || {}, ts: Date.now() });
   const ok = await W(async () => { if (mode === 'draft') { await put('drafts/' + E.id, doc); } else { await put('periods/' + E.id, doc); if (S.drafts.some(d => d.id === E.id)) await rm('drafts/' + E.id); } }, mode === 'draft' ? 'Αποθηκεύτηκε ως πρόχειρο' : 'Η κατάσταση αναρτήθηκε');
@@ -253,6 +253,20 @@ const ACT = {
     if (!v || !(v.amount > 0)) return; const id = rid();
     await W(async () => { await put('payments/' + id, { aptId: aid, periodId: pid, amount: v.amount, date: v.date, method: v.method, note: v.note, ts: Date.now() }); await put('ledger/L_' + id, { date: v.date, type: 'in', cat: 'Είσπραξη κοινοχρήστων', desc: 'Είσπραξη κοινοχρήστων ' + p.label, amount: v.amount, payId: id, ts: Date.now() }); }, 'Η πληρωμή καταχωρήθηκε');
   },
+  'item-pay': async el => {
+    const [pid, idx] = el.dataset.id.split('|'), p = S.periods.find(x => x.id === pid); if (!p) return;
+    const items = (p.items || []).map(x => ({ ...x })), it = items[+idx]; if (!it) return; const lid = 'E_' + pid + '_' + idx, wasPaid = !!it.paid;
+    await W(async () => {
+      if (!it.paid) {
+        it.paid = true; it.paidDate = todayISO();
+        await put('ledger/' + lid, { date: it.paidDate, type: 'out', cat: catName(it.cat), desc: 'Πληρωμή: ' + it.desc + ' (' + p.label + ')', amount: it.amount, att: it.att || '', url: it.url || '', ts: Date.now() });
+        await put('announcements/AUTO_' + lid, { title: 'Πληρώθηκε: ' + it.desc, text: `Πληρώθηκε από τα κοινόχρηστα ο λογαριασμός «${it.desc}» ποσού ${fmt(it.amount)} € στις ${dmy(it.paidDate)}.`, level: 'info', pin: false, auto: true, ts: Date.now() });
+      } else { it.paid = false; it.paidDate = ''; await rm('ledger/' + lid); await rm('announcements/AUTO_' + lid); }
+      await dref('periods/' + pid).update({ items });
+    }, wasPaid ? 'Αναιρέθηκε' : 'Σημειώθηκε ως πληρωμένο');
+  },
+  'viewas-pick': async () => { const v = await askForm({ title: 'Προβολή ως ένοικος', intro: 'Βλέπεις την εφαρμογή όπως τη βλέπει ο ένοικος του διαμερίσματος. Είναι μόνο προβολή: δεν γίνεται καμία αλλαγή.', fields: [{ n: 'apt', l: 'Διαμέρισμα', t: 'select', o: S.apts.map(x => [x.id, x.label + ' · ' + x.owner]) }], submit: 'Προβολή' }); if (!v || !v.apt) return; S.preview = true; S.isAdmin = false; S.myApt = v.apt; shell(); go('home'); },
+  'viewas-off': () => { S.preview = false; S.isAdmin = true; S.myApt = null; shell(); go('home'); },
   'adv-sel': el => { S.sel.advSeason = el.dataset.id; schedule(); },
   'adv-new': async () => {
     const hs = S.apts.filter(x => +x.mills.heat > 0), opts = [['all', 'Όλα τα διαμερίσματα (ίδιο ποσό)'], ...S.apts.map(x => [x.id, x.label + ' · ' + x.owner])];

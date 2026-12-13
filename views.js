@@ -116,7 +116,7 @@ function viewHome() {
   const B = S.building; if (!B) return noBuilding();
   const ps = sortedPeriods(), cur = ps[0], mine = mineApts();
   let resCur = cur ? calc(cur, S.apts) : null;
-  const collected = cur ? r2(S.payments.filter(x => x.periodId === cur.id).reduce((s, x) => s + (+x.amount || 0), 0)) : 0;
+  const collected = cur ? collectedFor(cur) : 0;
   const owed = r2(S.apts.reduce((s, a) => s + Math.max(0, aptBalance(a)), 0));
   const pend = '', link = '';
   const mineCards = mine.map(a => {
@@ -125,7 +125,7 @@ function viewHome() {
   }).join('');
   const pins = [...S.ann].sort((a, b) => (b.pin ? 1 : 0) - (a.pin ? 1 : 0) || b.ts - a.ts).slice(0, 3);
   const debtors = S.isAdmin ? S.apts.map(a => ({ a, b: aptBalance(a) })).filter(x => x.b > 0.004).sort((x, y) => y.b - x.b) : [];
-  const chartData = [...ps].reverse().slice(-6).map(p => ({ label: p.label, due: calc(p, S.apts).tot.due, paid: r2(S.payments.filter(x => x.periodId === p.id).reduce((s, x) => s + (+x.amount || 0), 0)) }));
+  const chartData = [...ps].reverse().slice(-6).map(p => ({ label: p.label, due: calc(p, S.apts).tot.due, paid: collectedFor(p) }));
   return head(B.name, `${esc(B.address)}, ${esc(B.area || '')} · Κωδικός ${esc(B.code || '')} · Διαχειριστής ${esc(B.manager || '')}`) + `<div class="stack">${pend}${link}
   <div class="grid g4">${kpi('Ταμείο πολυκατοικίας', eur(cash()), 'Έσοδα μείον έξοδα')}${kpi('Τελευταία κατάσταση', eur(resCur ? resCur.tot.due : 0), cur ? esc(cur.label) : 'Καμία ακόμη')}${kpi('Εισπράχθηκε', cur && resCur.tot.due ? Math.round(100 * collected / resCur.tot.due) + '%' : '—', `${eur(collected)} από ${eur(resCur ? resCur.tot.due : 0)}`)}${kpi('Ανοιχτές βλάβες', openFaults(), openFaults() ? 'Δες την ενότητα Βλάβες' : 'Όλα εντάξει', openFaults() ? '' : '')}</div>
   ${mineCards ? `<div class="grid g2">${mineCards}</div>` : ''}
@@ -172,15 +172,15 @@ function viewBills() {
   if (!p) return head('Κοινόχρηστα', 'Οι καταστάσεις αναρτώνται από τον διαχειριστή.', acts) + empty('Δεν υπάρχει ακόμη κατάσταση κοινοχρήστων.');
   const res = calc(p, S.apts), mine = mineApts();
   const tabs = `<div class="tabs" role="group" aria-label="Περίοδος">${all.map(x => `<button data-act="period-sel" data-id="${esc(x.id)}" aria-pressed="${x.id === p.id}">${esc(x.label)}${x.draft ? ' · πρόχειρο' : ''}</button>`).join('')}</div>`;
-  const collected = r2(S.payments.filter(x => x.periodId === p.id).reduce((s, x) => s + (+x.amount || 0), 0));
+  const collected = collectedFor(p);
   const ctrl = `<div class="row">${S.isAdmin ? acts + (p.draft ? btn('period-post', 'Ανάρτηση στους ένοικους', { id: p.id, cls: 'primary', i: 'send' }) : btn('period-unpost', 'Απόσυρση', { id: p.id, cls: 's' })) + btn('period-edit', 'Επεξεργασία', { id: p.id, i: 'edit' }) + btn('period-del', '', { id: p.id, cls: 'danger', i: 'trash', x: 'aria-label="Διαγραφή περιόδου"' }) : ''}${btn('exp-csv', 'Excel (CSV)', { id: p.id, i: 'dl' })}${btn('exp-print', 'Εκτυπώσιμη κατάσταση', { id: p.id, i: 'file' })}${S.isAdmin ? btn('exp-slips', 'Ειδοποιητήρια', { id: p.id, i: 'file' }) : ''}</div>`;
-  const itemsHtml = CATS.map((c, i) => { const it = (p.items || []).filter(x => x.cat === c.k); if (!it.length) return ''; return `<div class="item" style="display:block"><div class="row sp"><span class="ttl"><i style="display:inline-block;width:10px;height:10px;border-radius:3px;background:var(--c${i + 1});margin-right:7px"></i>${esc(c.t)}</span><b class="num">${eur(it.reduce((s, x) => s + (+x.amount || 0), 0))}</b></div>${it.map(x => `<div class="row sp sm muted" style="padding-left:17px"><span>${esc(x.desc)}${x.att ? ` <button class="btn s ghost" data-act="att-view" data-id="${esc(x.att)}" aria-label="Δες τον λογαριασμό">${ic('link', 13)} λογαριασμός</button>` : ''}${/^https:\/\//.test(x.url || '') ? ` <a class="btn s ghost" href="${esc(x.url)}" target="_blank" rel="noopener">${ic('link', 13)} σύνδεσμος</a>` : ''}</span><span class="num">${fmt(x.amount)}</span></div>`).join('')}</div>`; }).join('');
+  const itemsHtml = CATS.map((c, i) => { const it = (p.items || []).map((x, ix) => ({ ...x, ix })).filter(x => x.cat === c.k); if (!it.length) return ''; return `<div class="item" style="display:block"><div class="row sp"><span class="ttl"><i style="display:inline-block;width:10px;height:10px;border-radius:3px;background:var(--c${i + 1});margin-right:7px"></i>${esc(c.t)}</span><b class="num">${eur(it.reduce((s, x) => s + (+x.amount || 0), 0))}</b></div>${it.map(x => `<div class="row sp sm muted" style="padding-left:17px"><span>${esc(x.desc)}${x.att ? ` <button class="btn s ghost" data-act="att-view" data-id="${esc(x.att)}" aria-label="Δες τον λογαριασμό">${ic('link', 13)} λογαριασμός</button>` : ''}${/^https:\/\//.test(x.url || '') ? ` <a class="btn s ghost" href="${esc(x.url)}" target="_blank" rel="noopener">${ic('link', 13)} σύνδεσμος</a>` : ''}${p.draft ? '' : S.isAdmin ? ' ' + btn('item-pay', x.paid ? '✓ Πληρώθηκε ' + dmy(x.paidDate) : 'Σημείωση ως πληρωμένο', { id: p.id + '|' + x.ix, cls: 's ghost' }) : x.paid ? ` <span class="pill ok">✓ πληρώθηκε ${dmy(x.paidDate)}</span>` : ` <span class="pill">εκκρεμεί</span>`}</span><span class="num">${fmt(x.amount)}</span></div>`).join('')}</div>`; }).join('');
   const mineBox = mine.map(a => { const r = res.rows.find(r => r.apt.id === a.id); if (!r) return ''; const paid = paidFor(a.id, p.id); return `<div class="card" style="border-color:var(--accent)"><div class="row sp"><h3>${esc(a.label)} · ${esc(a.owner)}</h3>${statusPill(paid, r.due, p.dueDate)}</div><div class="grid g3" style="margin-top:8px"><div class="kpi"><span class="l">Ένοικος</span><span class="v">${eur(r.tenantR)}</span></div><div class="kpi"><span class="l">Ιδιοκτήτης</span><span class="v">${eur(r.ownerR)}</span></div><div class="kpi"><span class="l">${p.settle ? 'Τελικό ποσό (με προκαταβολή)' : 'Υπόλοιπο περιόδου'}</span><span class="v">${p.settle && r2(r.due - paid) < -0.004 ? 'Επιστροφή ' + eur(-r2(r.due - paid)) : eur(Math.max(0, r2(r.due - paid)))}</span></div></div>${paidFor(a.id, 'adv') > 0 ? `<div class="sm muted" style="margin-top:8px">Προκαταβολή θέρμανσης που έχεις δώσει: <b>${eur(paidFor(a.id, 'adv'))}</b>. Αφαιρείται από το συνολικό σου υπόλοιπο (Επισκόπηση).</div>` : ''}</div>`; }).join('');
   const payRows = S.isAdmin && !p.draft ? res.rows.map(r => { const paid = paidFor(r.apt.id, p.id), left = r2(r.due - paid); return `<tr><td class="l sticky">${esc(r.apt.label)}</td><td class="l">${esc(r.apt.owner)}</td><td>${fmt(r.due)}</td><td>${fmt(paid)}</td><td><b>${left < -0.004 ? 'Επιστροφή ' + fmt(-left) : fmt(Math.max(0, left))}</b></td><td class="l">${statusPill(paid, r.due, p.dueDate)}</td><td class="l"><div class="row" style="gap:6px;flex-wrap:nowrap">${btn('pay-new', 'Πληρωμή', { id: p.id + '|' + r.apt.id, cls: 's' })}${left > 0.004 ? btn('remind', 'Υπενθύμιση', { id: r.apt.id + '|' + p.id, cls: 's ghost' }) : ''}</div></td></tr>`; }).join('') : '';
   const pays = S.payments.filter(x => x.periodId === p.id).sort((a, b) => (b.date || '').localeCompare(a.date || ''));
   return head('Κοινόχρηστα', `${esc(p.label)} · ημερομηνία κατάστασης ${dmy(p.date)}${p.dueDate ? ' · είσπραξη έως ' + dmy(p.dueDate) : ''}`, ctrl) + `<div class="stack">${tabs}
   ${p.draft ? '<div class="notice warn">Πρόχειρο: το βλέπεις μόνο εσύ. Οι ένοικοι θα το δουν μόλις το αναρτήσεις.</div>' : ''}
-  <div class="grid g3">${kpi('Γενικό σύνολο δαπανών', eur(res.tot.total))}${kpi('Πληρωτέο (με στρογγυλοποίηση)', eur(res.tot.due), `Ένοικοι ${eur(res.tot.tenantR)} · Ιδιοκτήτες ${eur(res.tot.ownerR)}`)}${p.draft ? '' : kpi('Εισπράχθηκε', eur(collected), `<div class="bar" style="margin-top:6px"><i style="width:${Math.min(100, res.tot.due ? 100 * collected / res.tot.due : 0)}%"></i></div>`)}</div>
+  <div class="grid g3">${kpi('Γενικό σύνολο δαπανών', eur(res.tot.total))}${kpi('Πληρωτέο (με στρογγυλοποίηση)', eur(res.tot.due), `Ένοικοι ${eur(res.tot.tenantR)} · Ιδιοκτήτες ${eur(res.tot.ownerR)}`)}${p.draft ? '' : kpi('Εισπράχθηκε', eur(collected), (advTotalFor(p) > 0 ? `<div class="xs">Μετρητά/καταθέσεις ${eur(r2(collected - advTotalFor(p)))} + προκαταβολές θέρμανσης ${eur(advTotalFor(p))}</div>` : '') + `<div class="bar" style="margin-top:6px"><i style="width:${Math.min(100, res.tot.due ? 100 * collected / res.tot.due : 0)}%"></i></div>`)}</div>
   ${mineBox ? `<div class="grid g2">${mineBox}</div>` : ''}
   ${advCard()}
   <div class="grid g2" style="align-items:start"><div class="card"><h2>Δαπάνες περιόδου</h2>${itemsHtml || empty('Δεν έχουν καταχωρηθεί δαπάνες.')}</div><div class="card"><h2>Κατανομή</h2><div style="margin-top:10px">${donut(res.tot)}</div></div></div>
@@ -255,11 +255,25 @@ function viewPolls() {
 }
 
 /* ---------- ANNOUNCEMENTS ---------- */
+function autoCards() {
+  const cur = [...S.periods].sort((a, b) => (b.date || '').localeCompare(a.date || '')).find(p => (p.items || []).length); if (!cur) return '';
+  const res = calc(cur, S.apts), rows = res.rows;
+  const paidRows = rows.map(r => ({ r, ok: paidFor(r.apt.id, cur.id) >= r.due - 0.004 })), nOk = paidRows.filter(x => x.ok).length;
+  const chips = paidRows.map(x => x.ok ? `<span class="pill ok" style="text-decoration:line-through;opacity:.75">${esc(x.r.apt.label)} ${esc(x.r.apt.owner)}</span>` : `<span class="pill warn"><b>${esc(x.r.apt.label)} ${esc(x.r.apt.owner)}</b></span>`).join(' ');
+  const items = (cur.items || []).filter(i => +i.amount), un = items.filter(i => !i.paid), pd = items.filter(i => i.paid);
+  const unT = r2(un.reduce((s, i) => s + (+i.amount || 0), 0));
+  const bills = `<div class="card"><h2>Λογαριασμοί · ${esc(cur.label)}</h2><p class="sm muted" style="margin:4px 0 8px">Ενημερώνεται αυτόματα όταν ο διαχειριστής πληρώνει κάθε λογαριασμό από τα κοινόχρηστα.</p>
+    <div class="sm" style="margin-bottom:6px"><b>Εκκρεμούν (${un.length}${un.length ? ' · ' + eur(unT) : ''})</b></div>${un.length ? un.map(i => `<div class="row sp sm"><span>${esc(i.desc)}${attBtn(i)}</span><b class="num">${fmt(i.amount)}</b></div>`).join('') : '<div class="sm muted">Όλοι οι λογαριασμοί έχουν πληρωθεί.</div>'}
+    ${pd.length ? `<div class="sm" style="margin:12px 0 6px"><b>Πληρώθηκαν (${pd.length})</b></div>` + pd.map(i => `<div class="row sp sm muted"><span>✓ ${esc(i.desc)} · ${dmy(i.paidDate)}</span><span class="num">${fmt(i.amount)}</span></div>`).join('') : ''}</div>`;
+  const pay = `<div class="card"><h2>Πληρωμή κοινοχρήστων · ${esc(cur.label)}</h2><p class="sm muted" style="margin:4px 0 8px">Έχουν πληρώσει ${nOk} από ${rows.length}. Με διαγραφή όσοι έχουν πληρώσει.</p><div style="display:flex;flex-wrap:wrap;gap:6px">${chips}</div></div>`;
+  return `<div class="grid g2" style="align-items:start;margin-bottom:14px">${pay}${bills}</div>`;
+}
+
 function viewAnn() {
   const list = [...S.ann].sort((a, b) => (b.pin ? 1 : 0) - (a.pin ? 1 : 0) || b.ts - a.ts);
   const my = myNotices().sort((a, b) => b.ts - a.ts);
   return head('Πίνακας ανακοινώσεων', 'Μόνο ο διαχειριστής δημοσιεύει εδώ.', S.isAdmin ? btn('ann-new', 'Νέα ανακοίνωση', { cls: 'primary', i: 'plus' }) : '') +
-    `<div class="grid g2" style="align-items:start"><div class="card"><h2>Ανακοινώσεις</h2>${list.length ? list.map(annItem).join('') : empty('Καμία ανακοίνωση.')}</div>
+    autoCards() + `<div class="grid g2" style="align-items:start"><div class="card"><h2>Ανακοινώσεις</h2>${list.length ? list.map(annItem).join('') : empty('Καμία ανακοίνωση.')}</div>
   <div class="card"><h2>${S.isAdmin ? 'Ειδοποιήσεις που στάλθηκαν' : 'Ειδοποιήσεις για μένα'}</h2>${my.length ? my.slice(0, 40).map(n => `<div class="item"><div class="grow"><div class="ttl">${esc(n.title)}</div><div class="sm" style="white-space:pre-wrap">${esc(n.text)}</div><div class="xs muted">${S.isAdmin ? esc(n.aptId === 'all' ? 'Προς όλους' : (aptById(n.aptId) || {}).label || '') + ' · ' : ''}πριν ${ago(n.ts)}</div></div>${S.isAdmin ? btn('del', '', { id: 'notices/' + n.id, cls: 's ghost danger', i: 'trash', x: 'aria-label="Διαγραφή"' }) : ''}</div>`).join('') : empty('Καμία ειδοποίηση.')}</div></div>`;
 }
 
