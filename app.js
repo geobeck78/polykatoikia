@@ -253,6 +253,13 @@ const ACT = {
     if (!v || !(v.amount > 0)) return; const id = rid();
     await W(async () => { await put('payments/' + id, { aptId: aid, periodId: pid, amount: v.amount, date: v.date, method: v.method, note: v.note, ts: Date.now() }); await put('ledger/L_' + id, { date: v.date, type: 'in', cat: 'Είσπραξη κοινοχρήστων', desc: 'Είσπραξη κοινοχρήστων ' + p.label, amount: v.amount, payId: id, ts: Date.now() }); }, 'Η πληρωμή καταχωρήθηκε');
   },
+  'refund': async el => {
+    const [aid, pid] = el.dataset.id.split('|'), p = findPeriod(pid), a = aptById(aid); const r = calc(p, S.apts).rows.find(r => r.apt.id === aid), over = Math.max(0, r2(paidFor(aid, pid) - r.due));
+    if (!over) { toast('Δεν υπάρχει ποσό προς επιστροφή.'); return; }
+    const v = await askForm({ title: `Επιστροφή χρημάτων · ${a.label} ${a.owner}`, intro: 'Καταγράφει ότι επέστρεψες χρήματα στον ένοικο. Μπαίνει ως έξοδο στο Ταμείο και μηδενίζει το υπόλοιπο της περιόδου.', fields: [{ n: 'amount', l: 'Ποσό επιστροφής (€)', t: 'num', v: String(over).replace('.', ','), req: true, half: true }, { n: 'date', l: 'Ημερομηνία', t: 'date', v: todayISO(), half: true }, { n: 'method', l: 'Τρόπος', t: 'select', o: [['Μετρητά', 'Μετρητά'], ['Κατάθεση', 'Τραπεζική κατάθεση'], ['Άλλο', 'Άλλο']] }, { n: 'note', l: 'Σημείωση', ph: 'π.χ. επιστροφή προκαταβολής θέρμανσης' }], submit: 'Καταχώρηση επιστροφής' });
+    if (!v || !(v.amount > 0)) return; const id = rid();
+    await W(async () => { await put('payments/' + id, { aptId: aid, periodId: pid, amount: -v.amount, date: v.date, method: v.method, note: v.note || 'Επιστροφή', refund: true, ts: Date.now() }); await put('ledger/L_' + id, { date: v.date, type: 'out', cat: 'Επιστροφή χρημάτων', desc: 'Επιστροφή χρημάτων ' + a.label + ' · ' + p.label, amount: v.amount, payId: id, ts: Date.now() }); }, 'Η επιστροφή καταχωρήθηκε');
+  },
   'item-pay': async el => {
     const [pid, idx] = el.dataset.id.split('|'), p = S.periods.find(x => x.id === pid); if (!p) return;
     const items = (p.items || []).map(x => ({ ...x })), it = items[+idx]; if (!it) return; const lid = 'E_' + pid + '_' + idx, wasPaid = !!it.paid;
