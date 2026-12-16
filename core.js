@@ -32,6 +32,7 @@ const CATS = [
   { k: 'common', t: 'Κοινόχρηστα', m: 'common', hint: 'ΔΕΗ, καθαριότητα, είδη καθαρισμού, νερό' },
   { k: 'lift', t: 'Ανελκυστήρας', m: 'lift', hint: 'συντήρηση, ασφάλιση, επισκευές' },
   { k: 'heat', t: 'Θέρμανση', m: 'heat', hint: 'πετρέλαιο ή αέριο' },
+  { k: 'reserve', t: 'Αποθεματικό', m: 'common', hint: 'δόση αποθεματικού, με βάση τα χιλιοστά κοινοχρήστων' },
   { k: 'special', t: 'Ειδικές δαπάνες', m: 'special', hint: 'συντήρηση καυστήρα, έκτακτα' },
   { k: 'owner', t: 'Δαπάνες ιδιοκτητών', m: 'owner', hint: 'επιβαρύνουν τον ιδιοκτήτη' },
   { k: 'equal', t: 'Ισόποσα ενοίκων', m: null, hint: 'ίσο ποσό σε κάθε διαμέρισμα' },
@@ -54,12 +55,13 @@ function alloc(total, w) {
 function calc(p, apts) {
   const ex = (p && p.excl) || []; if (ex.length) apts = apts.filter(a => !ex.includes(a.id)); // διαμερίσματα που δεν συμμετέχουν στην περίοδο
   const items = (p && p.items) || [];
-  const sums = { common: 0, lift: 0, heat: 0, special: 0, owner: 0, equal: 0, equalO: 0 };
+  const sums = { common: 0, reserve: 0, lift: 0, heat: 0, special: 0, owner: 0, equal: 0, equalO: 0 };
   items.forEach(i => { if (i.cat in sums) sums[i.cat] += Number(i.amount) || 0; });
   const M = k => apts.map(a => +((a.mills || {})[k]) || 0);
   const hours = (p && p.hours) || {};
   const fixedPct = (p && p.fixedPct != null) ? +p.fixedPct : 0;
-  const common = alloc(sums.common, M('common')), lift = alloc(sums.lift, M('lift'));
+  const common0 = alloc(sums.common, M('common')), reserve = alloc(sums.reserve, M('common')), common = common0.map((x, i) => r2(x + reserve[i])), // το αποθεματικό μπαίνει στη στήλη «Κοινόχρηστα», με βάση τα χιλιοστά
+     lift = alloc(sums.lift, M('lift'));
   const special = alloc(sums.special, M('special')), owner = alloc(sums.owner, M('owner'));
   const hw = apts.map((a, i) => (+hours[a.id] || 0) * M('heat')[i]);
   let heat;
@@ -69,7 +71,7 @@ function calc(p, apts) {
   } else heat = alloc(sums.heat, M('heat'));
   const eq = alloc(sums.equal, apts.map(() => 1)), eqO = alloc(sums.equalO, apts.map(() => 1));
   const rows = apts.map((a, i) => {
-    const parts = { common: common[i], lift: lift[i], heat: heat[i], special: special[i], owner: owner[i], equal: eq[i], equalO: eqO[i] };
+    const parts = { reserve: reserve[i], common: common[i], lift: lift[i], heat: heat[i], special: special[i], owner: owner[i], equal: eq[i], equalO: eqO[i] };
     const t = r2(parts.common + parts.lift + parts.heat + parts.special + parts.equal);
     const o = r2(parts.owner + parts.equalO);
     const tR = round10(t), oR = round10(o);
@@ -198,3 +200,19 @@ const SEED = {
     { title: 'Καθαρισμός δεξαμενής πετρελαίου', every: 24, last: '', note: '' }
   ]
 };
+
+/* ---------- αποθεματικό ---------- */
+const resCfg = () => (S.building && S.building.reserve) || {};
+function reserveState() {
+  const cfg = resCfg(), target = +cfg.target || 0, rows = [];
+  let charged = 0, collected = 0; const byApt = {};
+  [...S.periods].sort((a, b) => (a.date || '').localeCompare(b.date || '')).forEach(p => {
+    const res = calc(p, S.apts), amt = res.tot.sums.reserve || 0; if (!amt) return;
+    let col = 0;
+    res.rows.forEach(r => { const rv = r.parts.reserve || 0; if (!rv) return; byApt[r.apt.id] = r2((byApt[r.apt.id] || 0) + rv); const fa = finalAmt(r, p), pd = paidFor(r.apt.id, p.id), ratio = r.due > 0 ? Math.max(0, Math.min(1, pd / r.due)) : 1; col += rv * ratio; });
+    charged = r2(charged + amt); collected = r2(collected + col); rows.push({ p, amt, cum: charged, col: r2(col) });
+  });
+  const used = r2(S.ledger.filter(x => x.res && x.type === 'out').reduce((s, x) => s + (+x.amount || 0), 0));
+  const bal = r2(charged - used), left = Math.max(0, r2(target - bal)), inst = +cfg.installment || 0;
+  return { cfg, target, rows, charged, collected, used, bal, left, inst, byApt, periodsLeft: inst > 0 && left > 0 ? Math.ceil(left / inst) : 0, nextAmt: left > 0 ? (inst > 0 ? Math.min(inst, left) : left) : 0 };
+}

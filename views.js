@@ -35,6 +35,7 @@ const NAV = [
   { id: 'offers', t: 'Προσφορές & έργα', i: 'bid', short: 'Προσφορές' },
   { id: 'ann', t: 'Ανακοινώσεις', i: 'ann', short: 'Νέα' },
   { id: 'heat', t: 'Θέρμανση', i: 'heat', g: 'Πολυκατοικία' },
+  { id: 'reserve', t: 'Αποθεματικό', i: 'pin' },
   { id: 'ledger', t: 'Ταμείο', i: 'ledger' },
   { id: 'minutes', t: 'Πρακτικά', i: 'book' },
   { id: 'docs', t: 'Κανονισμός & νόμοι', i: 'file', short: 'Έγγραφα' },
@@ -260,6 +261,22 @@ function viewPolls() {
 const billBtn = x => (x.batt ? ` <button class="btn s ghost" data-act="att-view" data-id="${esc(x.batt)}" aria-label="Δες το ειδοποιητήριο">${ic('link', 13)} λογαριασμός</button>` : '') + (/^https:\/\//.test(x.burl || '') ? ` <a class="btn s ghost" href="${esc(x.burl)}" target="_blank" rel="noopener">${ic('link', 13)} λογαριασμός</a>` : '');
 const fileBtns = (x, path) => (/^data:image\//.test(x.file || '') ? ` <button class="btn s ghost" data-act="doc-img" data-id="${esc(path)}">${ic('link', 13)} φωτογραφία</button>` : '') + (x.fid ? ` <button class="btn s ghost" data-act="file-open" data-id="${esc(x.fid)}" data-name="${esc(x.fname || 'Έγγραφο.pdf')}">${ic('file', 13)} PDF</button>` : '') + (/^https:\/\//.test(x.url || '') ? ` <a class="btn s ghost" href="${esc(x.url)}" target="_blank" rel="noopener">${ic('link', 13)} σύνδεσμος</a>` : '');
 
+/* ---------- RESERVE ---------- */
+function viewReserve() {
+  if (!S.building) return noBuilding();
+  const R = reserveState(), pct = R.target > 0 ? Math.min(100, Math.round(R.bal / R.target * 100)) : 0;
+  const rows = R.rows.slice().reverse().map(x => `<tr><td class="l">${esc(x.p.label)}</td><td>${dmy(x.p.date)}</td><td>${fmt(x.amt)}</td><td>${fmt(x.col)}</td><td><b>${fmt(x.cum)}</b></td></tr>`).join('');
+  const uses = S.ledger.filter(x => x.res && x.type === 'out').sort((a, b) => (b.date || '').localeCompare(a.date || '')).map(x => `<tr><td class="l">${dmy(x.date)}</td><td class="l">${esc(x.desc)}${attBtn(x)}</td><td>${fmt(x.amount)}</td>${S.isAdmin ? `<td>${btn('del', '', { id: 'ledger/' + x.id, cls: 's ghost danger', i: 'trash', x: 'aria-label="Διαγραφή"' })}</td>` : ''}</tr>`).join('');
+  const apts = S.apts.slice().sort((a, b) => (a.order || 0) - (b.order || 0)).map(a => `<tr class="${S.myApt === a.id ? 'me' : ''}"><td class="l">${esc(a.label)}</td><td class="l">${esc(a.owner)}</td><td>${mills((a.mills || {}).common)}</td><td><b>${fmt(R.byApt[a.id] || 0)}</b></td></tr>`).join('');
+  return head('Αποθεματικό', 'Κοινό ταμείο για μεγάλες ή έκτακτες δαπάνες. Η δόση μοιράζεται με βάση τα χιλιοστά κοινοχρήστων και εμφανίζεται στα κοινόχρηστα κάθε περιόδου.', S.isAdmin ? `<div class="row">${btn('res-cfg', 'Στόχος & δόση', { i: 'pin' })}${btn('res-use', 'Χρήση αποθεματικού', { i: 'plus' })}</div>` : '') +
+    `<div class="stack"><div class="grid g4">${kpi('Υπόλοιπο αποθεματικού', eur(R.bal), 'Χρεώθηκε ' + eur(R.charged) + (R.used ? ' · χρησιμοποιήθηκε ' + eur(R.used) : ''))}${kpi('Στόχος', R.target ? eur(R.target) : '—', R.target ? 'Απομένουν ' + eur(R.left) : 'Δεν έχει οριστεί')}${kpi('Εισπράχθηκε (εκτίμηση)', eur(R.collected), 'από όσα έχουν πληρωθεί στα κοινόχρηστα')}${kpi('Επόμενη δόση', R.nextAmt ? eur(R.nextAmt) : '—', R.periodsLeft ? 'Ακόμη ~' + R.periodsLeft + ' περίοδοι (ανά 2 μήνες)' : (R.target && !R.left ? 'Ο στόχος επιτεύχθηκε' : ''))}</div>
+    ${R.target ? `<div class="card"><div class="row sp"><b>Πρόοδος προς τον στόχο</b><span class="num">${pct}%</span></div><div style="height:14px;background:var(--line,#e5e7eb);border-radius:99px;overflow:hidden;margin-top:8px"><div style="height:100%;width:${pct}%;background:var(--ok,#2f855a)"></div></div></div>` : ''}
+    <div class="card"><h2>Ιστορικό δόσεων</h2>${rows ? `<div class="tw"><table class="t"><thead><tr><th class="l">Περίοδος</th><th>Ημ/νία</th><th>Δόση (€)</th><th>Εισπράχθηκε (€)</th><th>Σύνολο (€)</th></tr></thead><tbody>${rows}</tbody></table></div>` : empty(S.isAdmin ? 'Καμία δόση ακόμη. Στην επεξεργασία μιας περιόδου πάτα «Δόση αποθεματικού» για να μπει στα κοινόχρηστα.' : 'Δεν έχει χρεωθεί ακόμη αποθεματικό.')}</div>
+    <div class="card"><h2>Συμμετοχή ανά διαμέρισμα</h2><div class="tw"><table class="t"><thead><tr><th class="l">Διαμ.</th><th class="l">Ονοματεπώνυμο</th><th>Χιλιοστά</th><th>Σύνολο δόσεων (€)</th></tr></thead><tbody>${apts}</tbody></table></div></div>
+    ${uses ? `<div class="card"><h2>Χρήσεις του αποθεματικού</h2><div class="tw"><table class="t"><thead><tr><th class="l">Ημ/νία</th><th class="l">Περιγραφή</th><th>Ποσό (€)</th>${S.isAdmin ? '<th></th>' : ''}</tr></thead><tbody>${uses}</tbody></table></div></div>` : ''}
+    <div class="notice">Το αποθεματικό δεν είναι ξεχωριστός λογαριασμός τράπεζας: τα χρήματα είναι μέσα στο Ταμείο. Εδώ φαίνεται το κομμάτι που έχει χρεωθεί για αυτόν τον σκοπό.</div></div>`;
+}
+
 /* ---------- OFFERS ---------- */
 const PROP_ST = { open: ['Συλλογή προσφορών', 'info'], voting: ['Σε ψηφοφορία', 'warn'], approved: ['Εγκρίθηκε', 'ok'], rejected: ['Απορρίφθηκε', ''], done: ['Ολοκληρώθηκε', 'ok'] };
 function propCard(p) {
@@ -385,4 +402,4 @@ function viewAdmin() {
 </div>`;
 }
 
-const VIEWS = { home: viewHome, bills: viewBills, chat: viewChat, faults: viewFaults, polls: viewPolls, offers: viewOffers, ann: viewAnn, heat: viewHeat, ledger: viewLedger, minutes: viewMinutes, docs: viewDocs, apts: viewApts, maint: viewMaint, admin: viewAdmin };
+const VIEWS = { home: viewHome, bills: viewBills, chat: viewChat, faults: viewFaults, polls: viewPolls, offers: viewOffers, reserve: viewReserve, ann: viewAnn, heat: viewHeat, ledger: viewLedger, minutes: viewMinutes, docs: viewDocs, apts: viewApts, maint: viewMaint, admin: viewAdmin };
