@@ -166,3 +166,7 @@ table.t{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums;fo
 @media(max-width:600px){.pe-row{grid-template-columns:1fr 90px 34px}.pe-row select{grid-column:1/-1}}
 .pe-row input,.pe-row select{border:1px solid var(--line);background:var(--bg);border-radius:9px;padding:7px 9px;width:100%;min-width:0}
 .checks{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:4px 12px}
+
+.foot-note{margin:0;padding:10px clamp(14px,3vw,36px) 80px;font-size:12px;color:var(--muted,#6b7280);max-width:1280px;line-height:1.45}
+.splash .foot-note{padding:0}
+@media print{.foot-note{display:none}}

@@ -23,7 +23,7 @@ const S = {
   view: 'home', sel: { period: null }, online: false,
   building: null, heat: null,
   apts: [], periods: [], drafts: [], payments: [], ledger: [], chat: [], faults: [], fstatus: {}, fcomments: [],
-  polls: [], ballots: [], ann: [], notices: [], minutes: [], docs: [], contacts: [], tasks: [], fuel: [], reqs: [],
+  proposals: [], offers: [], polls: [], ballots: [], ann: [], notices: [], minutes: [], docs: [], contacts: [], tasks: [], fuel: [], reqs: [],
   ready: {}
 };
 
@@ -52,6 +52,7 @@ function alloc(total, w) {
 }
 
 function calc(p, apts) {
+  const ex = (p && p.excl) || []; if (ex.length) apts = apts.filter(a => !ex.includes(a.id)); // διαμερίσματα που δεν συμμετέχουν στην περίοδο
   const items = (p && p.items) || [];
   const sums = { common: 0, lift: 0, heat: 0, special: 0, owner: 0, equal: 0, equalO: 0 };
   items.forEach(i => { if (i.cat in sums) sums[i.cat] += Number(i.amount) || 0; });
@@ -166,7 +167,7 @@ table{border-collapse:collapse;width:100%}td,th{border:1px solid #999;padding:3p
 </style></head><body><div class="hd"><div><h1>Συγκεντρωτική κατάσταση δαπανών</h1><div class="s">${esc(p.label)} · Ημερομηνία ${dmy(p.date)}${p.dueDate ? ' · Είσπραξη έως ' + dmy(p.dueDate) : ''}</div></div><div style="text-align:right"><b>${esc(B.name || '')}</b><div class="s">${esc(B.address || '')} · Κωδικός ${esc(B.code || '')}<br>Διαχειριστής: ${esc(B.manager || '')}</div></div></div>
 <div class="two"><table><tr><th colspan="2">Δαπάνες περιόδου</th></tr>${itemRows}<tfoot><tr><td>Γενικό σύνολο</td><td class="n">${fmt(t.total)}</td></tr></tfoot></table>
 <table><thead><tr><th>Α/Α</th><th>Διαμ.</th><th>Ονοματεπώνυμο</th><th>Χιλ.</th><th>Κοινόχρ.</th><th>Ανελκ.</th><th>Θέρμ.</th><th>Ειδικές</th><th>Δαπ. ιδ.</th><th>Ισόποσα</th><th>Σύνολο ενοίκου</th><th>Σύνολο ιδιοκτ.</th><th>Πληρωτέο</th>${p.settle ? '<th>Προκαταβολή θέρμανσης</th><th>Τελικό ποσό</th>' : ''}</tr></thead><tbody>${rows}</tbody><tfoot><tr><td colspan="3">Γενικά σύνολα</td><td class="n">1000,00</td><td class="n">${fmt(t.parts.common)}</td><td class="n">${fmt(t.parts.lift)}</td><td class="n">${fmt(t.parts.heat)}</td><td class="n">${fmt(t.parts.special)}</td><td class="n">${fmt(t.parts.owner)}</td><td class="n">${fmt(t.parts.equal + t.parts.equalO)}</td><td class="n">${fmt(t.tenantR)}</td><td class="n">${fmt(t.ownerR)}</td><td class="n">${fmt(t.due)}</td>${p.settle ? `<td class="n">${fmt(res.rows.reduce((s, r) => s + advApplied(r.apt.id, p), 0))}</td><td class="n">${finTxt(res.rows.reduce((s, r) => s + finalAmt(r, p), 0))}</td>` : ''}</tr></tfoot></table></div>
-${B.payInfo ? `<p class="s"><b>Τρόπος πληρωμής:</b> ${esc(B.payInfo)}</p>` : ''}<div class="sig">Ο Διαχειριστής<br><br>${esc(B.manager || '')}</div>${slips}</body></html>`;
+${B.payInfo ? `<p class="s"><b>Τρόπος πληρωμής:</b> ${esc(B.payInfo)}</p>` : ''}<div class="sig">Ο Διαχειριστής<br><br>${esc(B.manager || '')}</div><p class="s" style="margin-top:14px;border-top:1px solid #aaa;padding-top:4px">Βοηθητικό εργαλείο ενημέρωσης και οργάνωσης. Δεν αντικαθιστά την εταιρεία ή το πρόσωπο που είναι υπεύθυνο για την έκδοση των κοινοχρήστων· τα ποσά πρέπει να ελέγχονται πριν την ισχύ τους.</p>${slips}</body></html>`;
 }
 
 /* ---------- seed (the statement in the photo) ---------- */
