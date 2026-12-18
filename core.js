@@ -41,6 +41,12 @@ const CATS = [
 const catName = k => (CATS.find(c => c.k === k) || {}).t || k;
 
 /* ---------- allocation (largest remainder, to the cent) ---------- */
+function allocEq(total, n, ids, extraIds) { // ισόποσα: τα περισσεύματα λεπτά πάνε πρώτα στα διαμερίσματα που ορίζει ο διαχειριστής
+  const cents = Math.round(total * 100), base = Math.floor(cents / (n || 1)), out = ids.map(() => base);
+  let rem = n ? cents - base * n : 0; const pref = (extraIds || []).map(id => ids.indexOf(id)).filter(i => i >= 0);
+  [...pref, ...ids.map((_, i) => i).filter(i => !pref.includes(i))].slice(0, rem).forEach(i => out[i]++);
+  return out.map(c => c / 100);
+}
 function alloc(total, w) {
   const sum = w.reduce((a, b) => a + b, 0);
   if (!sum || !total) return w.map(() => 0);
@@ -69,7 +75,7 @@ function calc(p, apts) {
     const f = alloc(sums.heat * fixedPct / 100, M('heat')), v = alloc(sums.heat * (100 - fixedPct) / 100, hw);
     heat = f.map((x, i) => r2(x + v[i]));
   } else heat = alloc(sums.heat, M('heat'));
-  const eq = alloc(sums.equal, apts.map(() => 1)), eqO = alloc(sums.equalO, apts.map(() => 1));
+  const ids = apts.map(a => a.id), eq = allocEq(sums.equal, apts.length, ids, p && p.eqExtra), eqO = allocEq(sums.equalO, apts.length, ids, p && p.eqExtra);
   const rows = apts.map((a, i) => {
     const parts = { reserve: reserve[i], common: common[i], lift: lift[i], heat: heat[i], special: special[i], owner: owner[i], equal: eq[i], equalO: eqO[i] };
     const t = r2(parts.common + parts.lift + parts.heat + parts.special + parts.equal);

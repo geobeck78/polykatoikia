@@ -100,7 +100,7 @@ function render() {
     patchChat(); setStore('seen_chat', Date.now()); return;
   }
   const a = document.activeElement;
-  if (a && main.contains(a) && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) { S.pending = true; return; }
+  if (a && main.contains(a) && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && !(a.dataset && a.dataset.selact)) { S.pending = true; return; }
   const y = window.scrollY;
   main.dataset.v = S.view;
   try { main.innerHTML = (VIEWS[S.view] || viewHome)(); } catch (e) { console.error(e); main.innerHTML = empty('Κάτι πήγε στραβά στην εμφάνιση αυτής της ενότητας.'); }
@@ -449,7 +449,7 @@ PF.boot();
 async function saveAttachment(file) { if (!/^image\//.test(file.type)) { const r = await PF.files.save(file); return 'F:' + r.fid; } const r = await PF.assets.upload(file), id = rid(); await put('attachments/' + id, { data: r.id, ts: Date.now() }); return id; }
 const attAccept = 'image/*,application/pdf';
 document.addEventListener('change', async e => {
-  const sa = e.target.closest && e.target.closest('[data-selact]'); if (sa && ACT[sa.dataset.selact]) { ACT[sa.dataset.selact]({ dataset: { id: sa.value } }); return; }
+  const sa = e.target.closest && e.target.closest('[data-selact]'); if (sa && ACT[sa.dataset.selact]) { const val = sa.value; sa.blur(); ACT[sa.dataset.selact]({ dataset: { id: val } }); return; }
   const el = e.target; if (!el.matches || !el.matches('[data-pe-file]') || !el.files[0]) return;
   const i = +el.dataset.i; toast('Ανέβασμα φωτογραφίας…');
   try { const id = await saveAttachment(el.files[0]); peRead(); if (PE && PE.items[i]) PE.items[i].att = id; $('.dlg').innerHTML = peHTML(); toast('Η φωτογραφία προστέθηκε'); } catch (err) { toast('Δεν ανέβηκε η φωτογραφία.'); }
