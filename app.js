@@ -295,6 +295,18 @@ const ACT = {
     await W(async () => { let ex = {}; if (v.file) ex = await PF.files.save(v.file); await put('offers/' + rid(), { pid: p.id, supplier: v.supplier, amount: v.amount || 0, text: v.text || '', url: /^https:\/\//.test(v.url || '') ? v.url : '', ...ex, by: S.isAdmin ? 'Διαχειριστής' : a ? a.label + ' · ' + a.owner : 'Ένοικος', aptId: S.myApt || '', uid: S.uid, ts: Date.now() }); }, 'Η προσφορά προστέθηκε');
   },
   'offer-del': async el => { if (await confirmBox('Να διαγραφεί η προσφορά;')) await W(() => rm('offers/' + el.dataset.id)); },
+  'share': async el => {
+    const [k, id] = String(el.dataset.id).split('|'), url = location.origin + location.pathname.replace(/index\.html$/, ''), B = S.building || {}, nm = B.name || 'Πολυκατοικία';
+    let t = '';
+    if (k === 'ann') { const x = S.ann.find(y => y.id === id); if (x) t = '📢 ' + x.title + '\n' + (x.text || ''); }
+    else if (k === 'poll') { const x = S.polls.find(y => y.id === id); if (x) t = '🗳️ Ψηφοφορία: ' + x.q + (x.closes ? '\nΛήγει: ' + dmy(x.closes) : '') + '\nΨηφίστε στην εφαρμογή.'; }
+    else if (k === 'prop') { const x = S.proposals.find(y => y.id === id); if (x) t = '🧾 Προσφορές για: ' + x.title + (x.desc ? '\n' + x.desc : '') + '\nΔείτε και προσθέστε προσφορές στην εφαρμογή.'; }
+    else if (k === 'bill') { const p = S.periods.find(y => y.id === id); if (p) t = '🧾 Κοινόχρηστα ' + p.label + ' αναρτήθηκαν' + (p.dueDate ? '\nΕίσπραξη έως ' + dmy(p.dueDate) : '') + '\nΔείτε το ποσό του διαμερίσματός σας στην εφαρμογή.'; }
+    if (!t) return;
+    t = nm + '\n' + t + '\n' + url;
+    try { await navigator.clipboard.writeText(t); toast('Το μήνυμα αντιγράφηκε. Ανοίγει το Viber…'); } catch (e) { toast('Ανοίγει το Viber…'); }
+    setTimeout(() => { location.href = 'viber://forward?text=' + encodeURIComponent(t); }, 400);
+  },
   'adv-sel': el => { S.sel.advSeason = el.dataset.id; schedule(); },
   'adv-new': async () => {
     const hs = S.apts.filter(x => +x.mills.heat > 0), opts = [['all', 'Όλα τα διαμερίσματα (ίδιο ποσό)'], ...S.apts.map(x => [x.id, x.label + ' · ' + x.owner])];
